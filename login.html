@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>农产品平台-登录/注册</title>
+    <style>
+        /* 全局样式重置与基础配置（统一保留一份） */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+        body {
+            background-color: #f5f5f5;
+            min-height: 100vh;
+        }
+        /* 页面模块通用样式 */
+        .page-section {
+            display: none;
+            width: 100%;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .page-section.active {
+            display: flex;
+        }
+
+        /* 1. 欢迎页样式（统一保留） */
+        #welcomeSection {
+            flex-direction: column;
+            justify-content: flex-end;
+            gap: 16px;
+            padding-bottom: 40px;
+        }
+        .welcome-btn {
+            width: 100%;
+            height: 52px;
+            border-radius: 8px;
+            font-size: 18px;
+            cursor: pointer;
+            border: none;
+        }
+        .btn-primary {
+            background-color: #007AFF;
+            color: #fff;
+        }
+        .btn-default {
+            background-color: #fff;
+            color: #000;
+            border: 1px solid #e5e7eb;
+        }
+        .btn-later {
+            height: 40px;
+            background-color: transparent;
+            color: #007AFF;
+            font-size: 16px;
+        }
+        .btn-later:hover {
+            background-color: rgba(0, 122, 255, 0.08);
+        }
+
+        /* 返回主界面按钮样式（统一保留） */
+        .back-home-btn {
+            align-self: flex-start;
+            width: 40px;
+            height: 40px;
+            border: none;
+            background: transparent;
+            font-size: 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 12px;
+            color: #007AFF;
+        }
+        .back-home-btn:hover {
+            background-color: rgba(0, 122, 255, 0.08);
+            border-radius: 50%;
+        }
+
+        /* 2. 登录/注册表单容器（统一样式） */
+        #loginContainer, #registerContainer {
+            flex-direction: column;
+            align-items: center;
+            padding-top: 40px;
+        }
+        .login-card, .register-card {
+            width: 100%;
+            max-width: 360px;
+            background-color: #fff;
+            border-radius: 8px;
+            padding: 24px;
+            display: none;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .login-card.active, .register-card.active {
+            display: flex;
+        }
+
+        /* 头像触发按钮（仅保留注册用） */
+        .avatar-trigger-wrap {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 12px;
+        }
+        .avatar-add-btn {
+            width: 80px;
+            height: 80px;
+            border-radius: 8px;
+            border: none;
+            background-color: #f5f5f5;
+            font-size: 24px;
+            color: #333;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+        .avatar-add-btn.has-avatar {
+            font-size: 0;
+        }
+
+        /* 表单输入框样式（统一） */
+        .form-input {
+            width: 100%;
+            height: 40px;
+            padding: 0 12px;
+            border: none;
+            border-radius: 4px;
+            background-color: #f5f5f5;
+            font-size: 14px;
+        }
+        .form-input.error {
+            border: 1px solid #ff3b30;
+        }
+        .error-tip {
+            font-size: 12px;
+            color: #ff3b30;
+            height: 16px;
+            margin-top: 4px;
+        }
+
+        /* 登录/注册按钮样式（统一） */
+        .login-btn, .register-btn {
+            width: 100%;
+            height: 40px;
+            border: none;
+            border-radius: 20px;
+            background-color: #dcfce7;
+            color: #166534;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 8px;
+        }
+        .login-btn:disabled, .register-btn:disabled {
+            background-color: #eee;
+            color: #999;
+            cursor: not-allowed;
+        }
+        .login-btn.loading, .register-btn.loading {
+            background-color: #dcfce7;
+            cursor: wait;
+        }
+
+        /* 登录方式切换文本 */
+        .login-switch-text {
+            text-align: center;
+            font-size: 14px;
+            color: #666;
+            margin: 8px 0;
+            cursor: pointer;
+        }
+
+        /* 协议勾选区域（统一） */
+        .agreement-wrap {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: #999;
+            margin-top: 16px;
+        }
+
+        /* 3. 头像上传页面（统一保留，仅注册用） */
+        #avatarSection {
+            flex-direction: column;
+            align-items: center;
+            padding-top: 40px;
+        }
+        .avatar-card {
+            width: 100%;
+            max-width: 360px;
+            background-color: #fff;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .avatar-back-btn {
+            width: 40px;
+            height: 40px;
+            border: none;
+            background: transparent;
+            font-size: 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .avatar-grid-wrap {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .avatar-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 2px;
+            background-color: #eee;
+        }
+        .grid-item {
+            aspect-ratio: 1/1;
+            background-color: #ddd;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            cursor: pointer;
+        }
+        .grid-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .grid-add-btn {
+            font-size: 24px;
+            color: #333;
+            border: none;
+            background: transparent;
+            cursor: pointer;
+            width: 100%;
+            height: 100%;
+        }
+        .grid-tip {
+            font-size: 12px;
+            color: #999;
+            padding: 8px 12px;
+            text-align: right;
+        }
+    </style>
+</head>
+<body>
+    <!-- 1. 欢迎页（登录/注册入口） -->
+    <section id="welcomeSection" class="page-section active">
+        <button class="welcome-btn btn-primary" id="signUpBtn">注册</button>
+        <button class="welcome-btn btn-default" id="loginBtn">登录</button>
+        <button class="welcome-btn btn-later" id="laterLoginBtn">稍后登录</button>
+    </section>
+
+    <!-- 2. 登录容器（已删除头像相关HTML） -->
+    <section id="loginContainer" class="page-section">
+        <!-- 验证码登录页 -->
+        <div id="codeLoginCard" class="login-card active">
+            <button type="button" class="back-home-btn" id="codeBackHomeBtn">←</button>
+            <!-- 已删除头像触发按钮 -->
+            <input type="text" class="form-input" placeholder="请输入姓名" id="codeUserName">
+            <div class="error-tip" id="codeUserNameError"></div>
+            <input type="tel" class="form-input" placeholder="请输入手机号" id="codePhone">
+            <div class="error-tip" id="codePhoneError"></div>
+            <span class="login-switch-text" id="toPwdLogin">切换为密码登录</span>
+            <button type="button" class="login-btn" id="codeLoginBtn" disabled>登录</button>
+            <label class="agreement-wrap">
+                <input type="checkbox" id="codeAgreement">
+                <span>我已阅读并同意《用户协议》与《隐私政策》</span>
+            </label>
+        </div>
+
+        <!-- 密码登录页 -->
+        <div id="pwdLoginCard" class="login-card">
+            <button type="button" class="back-home-btn" id="pwdBackHomeBtn">←</button>
+            <!-- 已删除头像触发按钮 -->
+            <input type="text" class="form-input" placeholder="请输入姓名" id="pwdUserName">
+            <div class="error-tip" id="pwdUserNameError"></div>
+            <input type="password" class="form-input" placeholder="请输入密码" id="pwdInput">
+            <div class="error-tip" id="pwdInputError"></div>
+            <span class="login-switch-text" id="toCodeLogin">切换为验证码登录</span>
+            <button type="button" class="login-btn" id="pwdLoginBtn" disabled>登录</button>
+            <label class="agreement-wrap">
+                <input type="checkbox" id="pwdAgreement">
+                <span>我已阅读并同意《用户协议》与《隐私政策》</span>
+            </label>
+        </div>
+    </section>
+
+    <!-- 3. 注册容器（保留头像功能） -->
+    <section id="registerContainer" class="page-section">
+        <div id="registerCard" class="register-card active">
+            <button type="button" class="back-home-btn" id="registerBackHomeBtn">←</button>
+            <div class="avatar-trigger-wrap">
+                <button type="button" class="avatar-add-btn" id="registerAvatarTrigger">+</button>
+            </div>
+            <input type="text" class="form-input" placeholder="请输入姓名" id="registerUserName">
+            <div class="error-tip" id="registerUserNameError"></div>
+            <input type="tel" class="form-input" placeholder="请输入手机号" id="registerPhone">
+            <div class="error-tip" id="registerPhoneError"></div>
+            <input type="password" class="form-input" placeholder="请输入密码" id="registerPwd">
+            <div class="error-tip" id="registerPwdError"></div>
+            <input type="password" class="form-input" placeholder="请再输入密码" id="registerPwdConfirm">
+            <div class="error-tip" id="registerPwdConfirmError"></div>
+            <button type="button" class="register-btn" id="registerBtn" disabled>注册</button>
+            <label class="agreement-wrap">
+                <input type="checkbox" id="registerAgreement">
+                <span>我已阅读并同意《用户协议》与《隐私政策》</span>
+            </label>
+        </div>
+    </section>
+
+    <!-- 4. 头像上传页（共用，仅注册用） -->
+    <section id="avatarSection" class="page-section">
+        <div class="avatar-card">
+            <button type="button" class="avatar-back-btn" id="avatarBackBtn">←</button>
+            <div class="avatar-grid-wrap">
+                <div class="avatar-grid">
+                    <div class="grid-item">
+                        <button type="button" class="grid-add-btn" id="uploadAvatarBtn">+</button>
+                    </div>
+                    <div class="grid-item" data-avatar="https://picsum.photos/200/200?random=1">
+                        <img src="https://picsum.photos/200/200?random=1" alt="默认头像1">
+                    </div>
+                    <div class="grid-item" data-avatar="https://picsum.photos/200/200?random=2">
+                        <img src="https://picsum.photos/200/200?random=2" alt="默认头像2">
+                    </div>
+                    <div class="grid-item" data-avatar="https://picsum.photos/200/200?random=3">
+                        <img src="https://picsum.photos/200/200?random=3" alt="默认头像3">
+                    </div>
+                    <div class="grid-item" data-avatar="https://picsum.photos/200/200?random=4">
+                        <img src="https://picsum.photos/200/200?random=4" alt="默认头像4">
+                    </div>
+                </div>
+                <div class="grid-tip">可上下滑动选择</div>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        // ===================== 全局配置（整合登录+注册API） =====================
+        const API_CONFIG = {
+            baseUrl: 'http://localhost:8080', // 后端服务根地址
+            timeout: 10000, // 请求超时时间
+            headers: {
+                'Content-Type': 'application/json;charset=UTF-8'
+            },
+            apiPaths: {
+                // 登录相关
+                loginByPhone: '/api/v1/auth/login/phone',
+                loginByPassword: '/api/v1/auth/login/password',
+                // 注册相关
+                register: '/api/v1/auth/register',
+                // 共用
+                uploadAvatar: '/api/v1/user/avatar/upload'
+            }
+        };
+
+        // ===================== 全局状态管理（仅保留注册相关头像状态） =====================
+        let globalState = {
+            selectedAvatarUrl: '', // 选中的头像URL（仅注册用）
+            avatarFile: null, // 待上传的头像文件（仅注册用）
+            fromPage: '', // 记录从哪个页面进入头像选择（仅register）
+            isLoginSubmitting: false, // 登录提交状态
+            isRegisterSubmitting: false // 注册提交状态
+        };
+
+        // ===================== DOM元素获取（删除登录头像相关元素） =====================
+        const pageElements = {
+            // 基础容器
+            welcomeSection: document.getElementById('welcomeSection'),
+            loginContainer: document.getElementById('loginContainer'),
+            registerContainer: document.getElementById('registerContainer'),
+            avatarSection: document.getElementById('avatarSection'),
+            // 登录卡片
+            codeLoginCard: document.getElementById('codeLoginCard'),
+            pwdLoginCard: document.getElementById('pwdLoginCard'),
+            // 登录返回按钮
+            codeBackHomeBtn: document.getElementById('codeBackHomeBtn'),
+            pwdBackHomeBtn: document.getElementById('pwdBackHomeBtn'),
+            // 验证码登录
+            codeUserName: document.getElementById('codeUserName'),
+            codePhone: document.getElementById('codePhone'),
+            codeAgreement: document.getElementById('codeAgreement'),
+            codeLoginBtn: document.getElementById('codeLoginBtn'),
+            codeUserNameError: document.getElementById('codeUserNameError'),
+            codePhoneError: document.getElementById('codePhoneError'),
+            // 密码登录
+            pwdUserName: document.getElementById('pwdUserName'),
+            pwdInput: document.getElementById('pwdInput'),
+            pwdAgreement: document.getElementById('pwdAgreement'),
+            pwdLoginBtn: document.getElementById('pwdLoginBtn'),
+            pwdUserNameError: document.getElementById('pwdUserNameError'),
+            pwdInputError: document.getElementById('pwdInputError'),
+            // 注册相关
+            registerCard: document.getElementById('registerCard'),
+            registerBackHomeBtn: document.getElementById('registerBackHomeBtn'),
+            registerUserName: document.getElementById('registerUserName'),
+            registerPhone: document.getElementById('registerPhone'),
+            registerPwd: document.getElementById('registerPwd'),
+            registerPwdConfirm: document.getElementById('registerPwdConfirm'),
+            registerAgreement: document.getElementById('registerAgreement'),
+            registerBtn: document.getElementById('registerBtn'),
+            registerUserNameError: document.getElementById('registerUserNameError'),
+            registerPhoneError: document.getElementById('registerPhoneError'),
+            registerPwdError: document.getElementById('registerPwdError'),
+            registerPwdConfirmError: document.getElementById('registerPwdConfirmError'),
+            // 头像相关（仅保留注册用）
+            registerAvatarTrigger: document.getElementById('registerAvatarTrigger'),
+            avatarBackBtn: document.getElementById('avatarBackBtn'),
+            uploadAvatarBtn: document.getElementById('uploadAvatarBtn')
+        };
+
+        // ===================== 通用工具函数（仅保留注册相关头像同步） =====================
+        /**
+         * 统一API请求封装
+         */
+        async function requestApi(url, method = 'POST', data = {}, options = {}) {
+            const fullUrl = `${API_CONFIG.baseUrl}${url}`;
+            const requestHeaders = { ...API_CONFIG.headers, ...options.headers };
+            const requestBody = options.isFormData ? data : JSON.stringify(data);
+
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), API_CONFIG.timeout);
+
+                const response = await fetch(fullUrl, {
+                    method,
+                    headers: requestHeaders,
+                    body: requestBody,
+                    signal: controller.signal
+                });
+
+                clearTimeout(timeoutId);
+
+                if (!response.ok) {
+                    throw new Error(`HTTP错误，状态码：${response.status}`);
+                }
+
+                const result = await response.json();
+                if (result.code !== 200) {
+                    throw new Error(result.msg || '接口请求失败');
+                }
+                return result.data;
+            } catch (error) {
+                console.error(`API请求失败 [${url}]：`, error);
+                throw new Error(error.message || '网络异常，请稍后重试');
+            }
+        }
+
+        /**
+         * 同步头像显示（仅注册按钮）
+         */
+        function syncAvatarDisplay() {
+            const { registerAvatarTrigger } = pageElements;
+            const avatarUrl = globalState.selectedAvatarUrl;
+            
+            if (avatarUrl) {
+                registerAvatarTrigger.style.backgroundImage = `url(${avatarUrl})`;
+                registerAvatarTrigger.classList.add('has-avatar');
+            } else {
+                registerAvatarTrigger.style.backgroundImage = '';
+                registerAvatarTrigger.classList.remove('has-avatar');
+            }
+        }
+
+        /**
+         * 登录成功后跳转地址
+         */
+        function goToHomePage() {
+            window.location.href = 'goods.html'; 
+        }
+
+        /**
+         * 回到欢迎页（核心新增函数）
+         */
+        function goToWelcomePage() {
+            // 隐藏所有子页面，显示欢迎页
+            pageElements.loginContainer.classList.remove('active');
+            pageElements.registerContainer.classList.remove('active');
+            pageElements.avatarSection.classList.remove('active');
+            pageElements.welcomeSection.classList.add('active');
+            
+            // 重置登录/注册表单状态（优化体验）
+            // 验证码登录表单重置
+            pageElements.codeUserName.value = '';
+            pageElements.codePhone.value = '';
+            pageElements.codeAgreement.checked = false;
+            pageElements.codeLoginBtn.disabled = true;
+            pageElements.codeUserNameError.textContent = '';
+            pageElements.codePhoneError.textContent = '';
+            pageElements.codeUserName.classList.remove('error');
+            pageElements.codePhone.classList.remove('error');
+            
+            // 密码登录表单重置
+            pageElements.pwdUserName.value = '';
+            pageElements.pwdInput.value = '';
+            pageElements.pwdAgreement.checked = false;
+            pageElements.pwdLoginBtn.disabled = true;
+            pageElements.pwdUserNameError.textContent = '';
+            pageElements.pwdInputError.textContent = '';
+            pageElements.pwdUserName.classList.remove('error');
+            pageElements.pwdInput.classList.remove('error');
+            
+            // 注册表单重置
+            pageElements.registerUserName.value = '';
+            pageElements.registerPhone.value = '';
+            pageElements.registerPwd.value = '';
+            pageElements.registerPwdConfirm.value = '';
+            pageElements.registerAgreement.checked = false;
+            pageElements.registerBtn.disabled = true;
+            pageElements.registerUserNameError.textContent = '';
+            pageElements.registerPhoneError.textContent = '';
+            pageElements.registerPwdError.textContent = '';
+            pageElements.registerPwdConfirmError.textContent = '';
+            pageElements.registerUserName.classList.remove('error');
+            pageElements.registerPhone.classList.remove('error');
+            pageElements.registerPwd.classList.remove('error');
+            pageElements.registerPwdConfirm.classList.remove('error');
+            
+            // 重置头像状态
+            globalState.selectedAvatarUrl = '';
+            globalState.avatarFile = null;
+            syncAvatarDisplay();
+            
+            // 恢复默认显示验证码登录卡片
+            pageElements.codeLoginCard.classList.add('active');
+            pageElements.pwdLoginCard.classList.remove('active');
+        }
+
+        // ===================== 表单验证函数（拆分登录/注册） =====================
+        /**
+         * 登录表单验证（无头像相关验证）
+         * @param {string} type - codeLogin/pwdLogin
+         */
+        function validateLoginForm(type) {
+            let isPass = true;
+            const {
+                codeUserName, codePhone, codeUserNameError, codePhoneError,
+                pwdUserName, pwdInput, pwdUserNameError, pwdInputError
+            } = pageElements;
+
+            // 清空错误提示
+            [codeUserNameError, codePhoneError, pwdUserNameError, pwdInputError].forEach(el => el.textContent = '');
+            [codeUserName, codePhone, pwdUserName, pwdInput].forEach(el => el?.classList.remove('error'));
+
+            if (type === 'codeLogin') {
+                // 姓名验证
+                if (!codeUserName.value.trim()) {
+                    codeUserNameError.textContent = '请输入姓名';
+                    codeUserName.classList.add('error');
+                    isPass = false;
+                }
+                // 手机号验证
+                const phoneReg = /^1[3-9]\d{9}$/;
+                if (!codePhone.value.trim()) {
+                    codePhoneError.textContent = '请输入手机号';
+                    codePhone.classList.add('error');
+                    isPass = false;
+                } else if (!phoneReg.test(codePhone.value.trim())) {
+                    codePhoneError.textContent = '请输入有效的手机号';
+                    codePhone.classList.add('error');
+                    isPass = false;
+                }
+            } else if (type === 'pwdLogin') {
+                // 姓名验证
+                if (!pwdUserName.value.trim()) {
+                    pwdUserNameError.textContent = '请输入姓名';
+                    pwdUserName.classList.add('error');
+                    isPass = false;
+                }
+                // 密码验证
+                if (!pwdInput.value.trim()) {
+                    pwdInputError.textContent = '请输入密码';
+                    pwdInput.classList.add('error');
+                    isPass = false;
+                } else if (pwdInput.value.length < 6) {
+                    pwdInputError.textContent = '密码长度不能少于6位';
+                    pwdInput.classList.add('error');
+                    isPass = false;
+                }
+            }
+
+            return isPass;
+        }
+
+        /**
+         * 注册表单验证（保留头像相关但不强制）
+         */
+        function validateRegisterForm() {
+            let isPass = true;
+            const {
+                registerUserName, registerPhone, registerPwd, registerPwdConfirm,
+                registerUserNameError, registerPhoneError, registerPwdError, registerPwdConfirmError
+            } = pageElements;
+
+            // 清空错误提示
+            [registerUserNameError, registerPhoneError, registerPwdError, registerPwdConfirmError].forEach(el => el.textContent = '');
+            [registerUserName, registerPhone, registerPwd, registerPwdConfirm].forEach(el => el.classList.remove('error'));
+
+            // 姓名验证
+            if (!registerUserName.value.trim()) {
+                registerUserNameError.textContent = '请输入姓名';
+                registerUserName.classList.add('error');
+                isPass = false;
+            }
+
+            // 手机号验证
+            const phoneReg = /^1[3-9]\d{9}$/;
+            if (!registerPhone.value.trim()) {
+                registerPhoneError.textContent = '请输入手机号';
+                registerPhone.classList.add('error');
+                isPass = false;
+            } else if (!phoneReg.test(registerPhone.value.trim())) {
+                registerPhoneError.textContent = '请输入有效的手机号';
+                registerPhone.classList.add('error');
+                isPass = false;
+            }
+
+            // 密码验证
+            if (!registerPwd.value.trim()) {
+                registerPwdError.textContent = '请输入密码';
+                registerPwd.classList.add('error');
+                isPass = false;
+            } else if (registerPwd.value.length < 6) {
+                registerPwdError.textContent = '密码长度不能少于6位';
+                registerPwd.classList.add('error');
+                isPass = false;
+            }
+
+            // 确认密码验证
+            if (!registerPwdConfirm.value.trim()) {
+                registerPwdConfirmError.textContent = '请再次输入密码';
+                registerPwdConfirm.classList.add('error');
+                isPass = false;
+            } else if (registerPwdConfirm.value !== registerPwd.value) {
+                registerPwdConfirmError.textContent = '两次输入的密码不一致';
+                registerPwdConfirm.classList.add('error');
+                isPass = false;
+            }
+
+            return isPass;
+        }
+
+        // ===================== 登录/注册成功处理函数 =====================
+        /**
+         * 登录成功处理（无头像参数）
+         */
+        function handleLoginSuccess(userInfo) {
+            localStorage.setItem('accessToken', userInfo.token);
+            localStorage.setItem('userInfo', JSON.stringify(userInfo));
+            localStorage.removeItem('userType');
+            alert('登录成功！即将跳转到首页');
+            goToHomePage();
+        }
+
+        /**
+         * 注册成功处理
+         */
+        function handleRegisterSuccess() {
+            alert('注册成功！即将跳转到登录页');
+            pageElements.registerContainer.classList.remove('active');
+            pageElements.loginContainer.classList.add('active');
+            // 清空注册表单
+            pageElements.registerUserName.value = '';
+            pageElements.registerPhone.value = '';
+            pageElements.registerPwd.value = '';
+            pageElements.registerPwdConfirm.value = '';
+            pageElements.registerAgreement.checked = false;
+            pageElements.registerBtn.disabled = true;
+            // 清空头像状态
+            globalState.selectedAvatarUrl = '';
+            globalState.avatarFile = null;
+            syncAvatarDisplay();
+        }
+
+        // ===================== 头像选择逻辑（仅注册用） =====================
+        /**
+         * 跳转到头像选择页（仅register）
+         * @param {string} from - 来源页面（仅register）
+         */
+        function goToAvatarPage(from) {
+            globalState.fromPage = from;
+            pageElements.loginContainer.classList.remove('active');
+            pageElements.registerContainer.classList.remove('active');
+            pageElements.avatarSection.classList.add('active');
+        }
+
+        // 仅注册头像触发事件
+        pageElements.registerAvatarTrigger.addEventListener('click', () => goToAvatarPage('register'));
+
+        // 从头像页返回
+        pageElements.avatarBackBtn.addEventListener('click', () => {
+            pageElements.avatarSection.classList.remove('active');
+            if (globalState.fromPage === 'register') {
+                pageElements.registerContainer.classList.add('active');
+            }
+        });
+
+        // 选择默认头像（仅注册用）
+        document.querySelectorAll('.grid-item[data-avatar]').forEach(item => {
+            item.addEventListener('click', async () => {
+                try {
+                    globalState.selectedAvatarUrl = item.getAttribute('data-avatar');
+                    globalState.avatarFile = null;
+                    syncAvatarDisplay();
+                    alert('已选择默认头像');
+                    pageElements.avatarSection.classList.remove('active');
+                    pageElements.registerContainer.classList.add('active');
+                } catch (error) {
+                    alert(`选择头像失败：${error.message}`);
+                }
+            });
+        });
+
+        // 上传自定义头像（仅注册用）
+        pageElements.uploadAvatarBtn.addEventListener('click', () => {
+            const fileInput = document.createElement('input');
+            fileInput.type = 'file';
+            fileInput.accept = 'image/jpeg,image/png,image/gif';
+            fileInput.onchange = async (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                const reader = new FileReader();
+                reader.onload = async (event) => {
+                    try {
+                        // 前端预览
+                        globalState.selectedAvatarUrl = event.target.result;
+                        globalState.avatarFile = file;
+                        syncAvatarDisplay();
+
+                        // 上传到后端
+                        const formData = new FormData();
+                        formData.append('avatarFile', file);
+                        const avatarData = await requestApi(
+                            API_CONFIG.apiPaths.uploadAvatar,
+                            'POST',
+                            formData,
+                            { headers: {}, isFormData: true }
+                        );
+
+                        // 更新为后端返回的地址
+                        globalState.selectedAvatarUrl = avatarData.avatarUrl;
+                        syncAvatarDisplay();
+
+                        alert(`头像上传成功：${file.name}`);
+                        pageElements.avatarSection.classList.remove('active');
+                        pageElements.registerContainer.classList.add('active');
+                    } catch (error) {
+                        alert(`头像上传失败：${error.message}`);
+                    }
+                };
+                reader.readAsDataURL(file);
+            };
+            fileInput.click();
+        });
+
+        // ===================== 页面交互逻辑（整合所有） =====================
+        // 1. 欢迎页交互
+        // 注册按钮 - 跳转到注册页
+        document.getElementById('signUpBtn').addEventListener('click', () => {
+            pageElements.welcomeSection.classList.remove('active');
+            pageElements.registerContainer.classList.add('active');
+        });
+
+        // 登录按钮 - 跳转到登录页
+        document.getElementById('loginBtn').addEventListener('click', () => {
+            pageElements.welcomeSection.classList.remove('active');
+            pageElements.loginContainer.classList.add('active');
+        });
+
+        // 稍后登录（游客模式）
+        document.getElementById('laterLoginBtn').addEventListener('click', () => {
+            localStorage.setItem('userType', 'guest');
+            alert('已进入游客模式，您可浏览商品但无法下单/收藏，如需完整功能请登录');
+            goToHomePage();
+        });
+
+        // 2. 登录方式切换
+        document.getElementById('toPwdLogin').addEventListener('click', () => {
+            pageElements.codeLoginCard.classList.remove('active');
+            pageElements.pwdLoginCard.classList.add('active');
+        });
+
+        document.getElementById('toCodeLogin').addEventListener('click', () => {
+            pageElements.pwdLoginCard.classList.remove('active');
+            pageElements.codeLoginCard.classList.add('active');
+        });
+
+        // 3. 返回按钮绑定（核心修改：从goToHomePage改为goToWelcomePage）
+        pageElements.codeBackHomeBtn.addEventListener('click', goToWelcomePage);
+        pageElements.pwdBackHomeBtn.addEventListener('click', goToWelcomePage);
+        pageElements.registerBackHomeBtn.addEventListener('click', goToWelcomePage);
+
+        // 4. 协议勾选与按钮联动
+        // 登录协议
+        pageElements.codeAgreement.addEventListener('change', () => {
+            pageElements.codeLoginBtn.disabled = !pageElements.codeAgreement.checked;
+        });
+        pageElements.pwdAgreement.addEventListener('change', () => {
+            pageElements.pwdLoginBtn.disabled = !pageElements.pwdAgreement.checked;
+        });
+        // 注册协议
+        pageElements.registerAgreement.addEventListener('change', () => {
+            pageElements.registerBtn.disabled = !pageElements.registerAgreement.checked;
+        });
+
+        // 5. 输入框实时校验
+        // 登录输入框
+        pageElements.codeUserName.addEventListener('input', () => validateLoginForm('codeLogin'));
+        pageElements.codePhone.addEventListener('input', () => validateLoginForm('codeLogin'));
+        pageElements.pwdUserName.addEventListener('input', () => validateLoginForm('pwdLogin'));
+        pageElements.pwdInput.addEventListener('input', () => validateLoginForm('pwdLogin'));
+        // 注册输入框
+        [pageElements.registerUserName, pageElements.registerPhone, 
+         pageElements.registerPwd, pageElements.registerPwdConfirm].forEach(input => {
+            input.addEventListener('input', () => validateRegisterForm());
+        });
+
+        // 6. 验证码登录提交（无头像参数）
+        pageElements.codeLoginBtn.addEventListener('click', async () => {
+            if (globalState.isLoginSubmitting) return;
+            if (!validateLoginForm('codeLogin')) return;
+            if (!pageElements.codeAgreement.checked) {
+                alert('请阅读并同意用户协议与隐私政策');
+                return;
+            }
+
+            try {
+                globalState.isLoginSubmitting = true;
+                pageElements.codeLoginBtn.textContent = '登录中...';
+                pageElements.codeLoginBtn.classList.add('loading');
+
+                const loginParams = {
+                    userName: pageElements.codeUserName.value.trim(),
+                    phone: pageElements.codePhone.value.trim()
+                    // 已删除avatarUrl参数
+                };
+
+                const userInfo = await requestApi(
+                    API_CONFIG.apiPaths.loginByPhone,
+                    'POST',
+                    loginParams
+                );
+
+                handleLoginSuccess(userInfo);
+            } catch (error) {
+                alert(`登录失败：${error.message}`);
+            } finally {
+                globalState.isLoginSubmitting = false;
+                pageElements.codeLoginBtn.textContent = '登录';
+                pageElements.codeLoginBtn.classList.remove('loading');
+            }
+        });
+
+        // 7. 密码登录提交（无头像参数）
+        pageElements.pwdLoginBtn.addEventListener('click', async () => {
+            if (globalState.isLoginSubmitting) return;
+            if (!validateLoginForm('pwdLogin')) return;
+            if (!pageElements.pwdAgreement.checked) {
+                alert('请阅读并同意用户协议与隐私政策');
+                return;
+            }
+
+            try {
+                globalState.isLoginSubmitting = true;
+                pageElements.pwdLoginBtn.textContent = '登录中...';
+                pageElements.pwdLoginBtn.classList.add('loading');
+
+                const loginParams = {
+                    userName: pageElements.pwdUserName.value.trim(),
+                    password: pageElements.pwdInput.value.trim()
+                    // 已删除avatarUrl参数
+                };
+
+                const userInfo = await requestApi(
+                    API_CONFIG.apiPaths.loginByPassword,
+                    'POST',
+                    loginParams
+                );
+
+                handleLoginSuccess(userInfo);
+            } catch (error) {
+                alert(`登录失败：${error.message}`);
+            } finally {
+                globalState.isLoginSubmitting = false;
+                pageElements.pwdLoginBtn.textContent = '登录';
+                pageElements.pwdLoginBtn.classList.remove('loading');
+            }
+        });
+
+        // 8. 注册提交（保留头像参数）
+        pageElements.registerBtn.addEventListener('click', async () => {
+            if (globalState.isRegisterSubmitting) return;
+            if (!validateRegisterForm()) return;
+            if (!pageElements.registerAgreement.checked) {
+                alert('请阅读并同意用户协议与隐私政策');
+                return;
+            }
+
+            try {
+                globalState.isRegisterSubmitting = true;
+                pageElements.registerBtn.textContent = '注册中...';
+                pageElements.registerBtn.classList.add('loading');
+
+                const registerParams = {
+                    userName: pageElements.registerUserName.value.trim(),
+                    phone: pageElements.registerPhone.value.trim(),
+                    password: pageElements.registerPwd.value.trim(),
+                    avatarUrl: globalState.selectedAvatarUrl
+                };
+
+                await requestApi(
+                    API_CONFIG.apiPaths.register,
+                    'POST',
+                    registerParams
+                );
+
+                handleRegisterSuccess();
+            } catch (error) {
+                alert(`注册失败：${error.message}`);
+            } finally {
+                globalState.isRegisterSubmitting = false;
+                pageElements.registerBtn.textContent = '注册';
+                pageElements.registerBtn.classList.remove('loading');
+            }
+        });
+    </script>
+</body>
+</html>
