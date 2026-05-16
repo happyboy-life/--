@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>农产品展示与发布平台 - 发布农产品</title>
+    <title>二手图书借阅平台 - 发布图书</title>
     <style>
         /* 基础样式重置 */
         * {
@@ -16,52 +16,6 @@
             background-color: #f5f5f5;
             font-size: 14px;
             color: #333;
-        }
-        /* 通用弹窗样式 */
-        .modal {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background-color: rgba(0,0,0,0.5);
-            display: none;
-            justify-content: center;
-            align-items: center;
-            z-index: 999;
-        }
-        .modal .content {
-            width: 85%;
-            background-color: #fff;
-            border-radius: 12px;
-            padding: 20px;
-        }
-        .modal .content .title {
-            font-size: 16px;
-            font-weight: bold;
-            margin-bottom: 15px;
-            text-align: center;
-        }
-        .modal .btn-group {
-            display: flex;
-            justify-content: space-between;
-            margin-top: 20px;
-        }
-        .modal .btn-group button {
-            width: 48%;
-            height: 40px;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            font-size: 15px;
-        }
-        .modal .cancel {
-            background-color: #f5f5f5;
-            color: #666;
-        }
-        .modal .confirm {
-            background-color: #0088ff;
-            color: #fff;
         }
         /* Toast提示 */
         .toast {
@@ -98,16 +52,6 @@
             color: #333;
             cursor: pointer;
         }
-        .publish-type-select select {
-            border: none;
-            outline: none;
-            background: transparent;
-            font-size: 15px;
-            color: #333;
-            padding-right: 15px;
-            appearance: none;
-            background: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='6'%3E%3Cpath fill='%23666' d='M0 0l6 6 6-6z'/%3E%3C/svg%3E") no-repeat right center;
-        }
         .publish-submit-btn {
             font-size: 15px;
             color: #0088ff;
@@ -115,16 +59,17 @@
             padding: 5px 10px;
         }
         .publish-form-wrap {
-            padding: 10px 15px;
+            padding: 15px;
         }
         .publish-img-upload {
             display: flex;
             gap: 10px;
             margin-bottom: 15px;
+            flex-wrap: wrap;
         }
         .publish-img-item {
             width: 80px;
-            height: 80px;
+            height: 110px;
             border-radius: 8px;
             overflow: hidden;
             background-color: #fff;
@@ -138,6 +83,7 @@
             font-size: 24px;
             color: #999;
             cursor: pointer;
+            position: relative;
         }
         .publish-img-item.has-img {
             border: none;
@@ -167,7 +113,13 @@
             display: flex;
         }
         #publishFileInput {
-            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 80px;
+            height: 110px;
+            opacity: 0;
+            cursor: pointer;
         }
         .publish-form-row {
             background-color: #fff;
@@ -179,7 +131,7 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 8px 0;
+            padding: 10px 0;
             border-bottom: 1px solid #f5f5f5;
         }
         .form-row-item:last-child {
@@ -188,14 +140,16 @@
         .form-label {
             font-size: 14px;
             color: #333;
+            min-width: 70px;
         }
         .form-value {
             display: flex;
             align-items: center;
             font-size: 14px;
             color: #666;
+            flex: 1;
         }
-        .form-value input {
+        .form-value input, .form-value select, .form-value textarea {
             border: none;
             outline: none;
             text-align: right;
@@ -205,11 +159,10 @@
             padding: 2px 0;
             width: 100%;
         }
-        .count-limit {
-            font-size: 12px;
-            color: #999;
-            margin-top: 5px;
-            text-align: right;
+        .form-value select {
+            appearance: none;
+            background: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='6'%3E%3Cpath fill='%23666' d='M0 0l6 6 6-6z'/%3E%3C/svg%3E") no-repeat right center;
+            padding-right: 15px;
         }
         .form-textarea {
             width: 100%;
@@ -219,88 +172,15 @@
             font-size: 14px;
             color: #333;
             background: transparent;
-            min-height: 60px;
+            min-height: 80px;
             padding: 5px 0;
+            text-align: left;
         }
-        .price-type-modal .content, .price-select-modal .content, .address-select-modal .content {
-            padding: 15px;
-        }
-        .price-type-item {
-            padding: 10px;
-            text-align: center;
-            border-radius: 8px;
-            margin-bottom: 8px;
-            cursor: pointer;
-        }
-        .price-type-item.active {
-            background-color: #f0f8ff;
-            color: #0088ff;
-            border: 1px solid #0088ff;
-        }
-        .price-type-item.normal {
-            background-color: #f5f5f5;
-            color: #666;
-            border: 1px solid #eee;
-        }
-        .price-select-input {
-            width: 100%;
-            padding: 10px;
-            border: 1px solid #eee;
-            border-radius: 8px;
-            font-size: 16px;
-            text-align: center;
-            margin-bottom: 15px;
-        }
-        /* 地址选择弹窗 - 地址输入框样式 */
-        .address-input {
-            width: 100%;
-            padding: 12px 15px;
-            border: 1px solid #eee;
-            border-radius: 8px;
-            font-size: 14px;
-            color: #333;
-            outline: none;
-            transition: all 0.2s ease;
-            background-color: #f9f9f9;
-            margin-bottom: 15px;
-        }
-        .address-input::placeholder {
-            color: #999;
-            font-size: 13px;
-        }
-        .address-input:focus {
-            border-color: #0088ff;
-            background-color: #fff;
-            box-shadow: 0 0 0 2px rgba(0, 136, 255, 0.1);
-        }
-        .address-input:hover {
-            border-color: #ddd;
-        }
-        /* 地址选择弹窗 - 定位按钮样式 */
-        .location-btn {
-            width: 100%;
-            padding: 12px 10px;
-            background-color: #f0f8ff;
-            border: 1px solid #e6f7ff;
-            border-radius: 8px;
-            text-align: center;
-            font-size: 14px;
-            color: #0088ff;
-            margin-bottom: 15px;
-            cursor: pointer;
-            transition: all 0.2s ease;
-        }
-        .location-btn:hover {
-            background-color: #e6f7ff;
-            border-color: #91d5ff;
-        }
-        /* 地址提示文字样式 */
-        .address-tips {
+        .count-limit {
             font-size: 12px;
             color: #999;
-            line-height: 1.4;
-            margin-bottom: 15px;
-            padding-left: 2px;
+            margin-top: 5px;
+            text-align: right;
         }
 
         /* ========== 底部Tab栏样式 ========== */
@@ -342,15 +222,7 @@
         <!-- 顶部栏 -->
         <div class="publish-top-bar">
             <div class="publish-back" id="publishBackBtn">←</div>
-            <div class="publish-type-select">
-                <select id="productTypeSelect">
-                    <option value="蔬菜">蔬菜</option>
-                    <option value="水果">水果</option>
-                    <option value="肉食">肉食</option>
-                    <option value="乳饮">乳饮</option>
-                    <option value="零食">零食</option>
-                </select>
-            </div>
+            <div style="font-size: 16px; font-weight: bold;">发布图书</div>
             <div class="publish-submit-btn" id="publishSubmitBtn">发布</div>
         </div>
 
@@ -359,38 +231,96 @@
             <!-- 图片上传 -->
             <div class="publish-img-upload">
                 <div class="publish-img-item has-img" id="previewImgItem" style="display: none;">
-                    <img src="" id="previewImg" alt="农产品图片">
+                    <img src="" id="previewImg" alt="图书封面">
                     <div class="delete-img" id="deleteImgBtn">×</div>
                 </div>
-                <div class="publish-img-item add" id="addImgBtn">+</div>
-                <input type="file" id="publishFileInput" accept="image/*">
+                <div class="publish-img-item add" id="addImgBtn">
+                    +
+                    <input type="file" id="publishFileInput" accept="image/*">
+                </div>
             </div>
 
-            <!-- 价格与计价方式 -->
+            <!-- 书名 -->
             <div class="publish-form-row">
-                <div class="form-row-item" id="priceRow">
+                <div class="form-row-item">
+                    <div class="form-label">书名</div>
+                    <div class="form-value" style="width: 100%;">
+                        <input type="text" id="bookNameInput" placeholder="请输入书名" maxlength="50">
+                        <div class="count-limit" id="nameCount">0/50</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 作者 -->
+            <div class="publish-form-row">
+                <div class="form-row-item">
+                    <div class="form-label">作者</div>
+                    <div class="form-value">
+                        <input type="text" id="authorInput" placeholder="请输入作者">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 分类 -->
+            <div class="publish-form-row">
+                <div class="form-row-item">
+                    <div class="form-label">分类</div>
+                    <div class="form-value">
+                        <select id="categorySelect">
+                            <option value="">请选择分类</option>
+                            <option value="文学小说">文学小说</option>
+                            <option value="科学技术">科学技术</option>
+                            <option value="人文社科">人文社科</option>
+                            <option value="经济管理">经济管理</option>
+                            <option value="教育考试">教育考试</option>
+                            <option value="其他">其他</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 价格与数量 -->
+            <div class="publish-form-row">
+                <div class="form-row-item">
                     <div class="form-label">价格</div>
                     <div class="form-value">
-                        <span class="price-text" id="showPrice">¥0.00</span>
-                        <span class="arrow">></span>
+                        <input type="number" id="priceInput" placeholder="请输入价格" step="0.01" min="0">
                     </div>
                 </div>
-                <div class="form-row-item" id="priceTypeRow">
-                    <div class="form-label">计价方式</div>
+                <div class="form-row-item">
+                    <div class="form-label">数量</div>
                     <div class="form-value">
-                        <span id="showPriceType">以件计价</span>
-                        <span class="arrow">></span>
+                        <input type="number" id="quantityInput" placeholder="请输入数量" min="1" value="1">
                     </div>
                 </div>
             </div>
 
-            <!-- 发货地址 -->
+            <!-- 折旧程度 -->
             <div class="publish-form-row">
-                <div class="form-row-item" id="addressRow">
-                    <div class="form-label">发货地址</div>
+                <div class="form-row-item">
+                    <div class="form-label">折旧程度</div>
                     <div class="form-value">
-                        <span id="showAddress">一键定位</span>
-                        <span class="arrow">></span>
+                        <select id="conditionSelect">
+                            <option value="">请选择折旧程度</option>
+                            <option value="全新">全新</option>
+                            <option value="九成新">九成新</option>
+                            <option value="八五成新">八五成新</option>
+                            <option value="八成新">八成新</option>
+                            <option value="七成新">七成新</option>
+                            <option value="六成新">六成新</option>
+                            <option value="五成新及以下">五成新及以下</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 简介 -->
+            <div class="publish-form-row">
+                <div class="form-row-item">
+                    <div class="form-label" style="align-self: flex-start; margin-top: 8px;">简介</div>
+                    <div class="form-value" style="width: 100%;">
+                        <textarea class="form-textarea" id="descriptionInput" placeholder="请输入图书简介，包括内容概要、适合人群等" maxlength="500"></textarea>
+                        <div class="count-limit" id="descCount">0/500</div>
                     </div>
                 </div>
             </div>
@@ -404,135 +334,14 @@
                     </div>
                 </div>
             </div>
-
-            <!-- 农产品名称 -->
-            <div class="publish-form-row">
-                <div class="form-row-item">
-                    <div class="form-label">这是什么农产品？</div>
-                    <div class="form-value" style="width: 100%;">
-                        <input type="text" id="productNameInput" placeholder="请输入农产品名称" maxlength="25">
-                        <div class="count-limit" id="nameCount">0/25</div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 详细描述 -->
-            <div class="publish-form-row">
-                <div class="form-row-item">
-                    <div class="form-label">详细描述一下吧？</div>
-                    <div class="form-value" style="width: 100%;">
-                        <textarea class="form-textarea" id="productDescInput" placeholder="请输入农产品详细描述" maxlength="100"></textarea>
-                        <div class="count-limit" id="descCount">0/100</div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 品类规格等信息 -->
-            <div class="publish-form-row">
-                <div class="form-row-item">
-                    <div class="form-label">品类</div>
-                    <div class="form-value">
-                        <input type="text" id="productCategoryInput" placeholder="例如：黄心白菜">
-                    </div>
-                </div>
-                <div class="form-row-item">
-                    <div class="form-label">规格</div>
-                    <div class="form-value">
-                        <input type="text" id="productSpecInput" placeholder="例如：500g-550g/份">
-                    </div>
-                </div>
-                <div class="form-row-item">
-                    <div class="form-label">保质期</div>
-                    <div class="form-value">
-                        <input type="text" id="productShelfLifeInput" placeholder="例如：三天">
-                    </div>
-                </div>
-                <div class="form-row-item">
-                    <div class="form-label">包装方式</div>
-                    <div class="form-value">
-                        <input type="text" id="productPackageInput" placeholder="例如：袋装">
-                    </div>
-                </div>
-                <div class="form-row-item">
-                    <div class="form-label">是否使用农药</div>
-                    <div class="form-value">
-                        <input type="text" id="productPesticideInput" placeholder="例如：否">
-                    </div>
-                </div>
-                <div class="form-row-item">
-                    <div class="form-label">保存方式</div>
-                    <div class="form-value">
-                        <input type="text" id="productStorageInput" placeholder="例如：常温">
-                    </div>
-                </div>
-                <div class="form-row-item">
-                    <div class="form-label">是否支持自提</div>
-                    <div class="form-value">
-                        <input type="text" id="productPickupInput" placeholder="例如：是">
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- 计价方式弹窗 -->
-    <div class="modal price-type-modal" id="priceTypeModal">
-        <div class="content">
-            <div class="price-type-title">选择计价方式</div>
-            <div class="price-type-list">
-                <div class="price-type-item active" data-type="以件计价">以件计价</div>
-                <div class="price-type-item normal" data-type="以斤计价">以斤计价</div>
-            </div>
-            <div class="btn-group">
-                <button class="cancel" id="priceTypeCancelBtn">取消</button>
-                <button class="confirm" id="priceTypeConfirmBtn">确定</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- 价格选择弹窗 -->
-    <div class="modal price-select-modal" id="priceSelectModal">
-        <div class="content">
-            <div class="title">选择价格</div>
-            <input type="number" class="price-select-input" id="priceInput" placeholder="0.00" step="0.01" min="0">
-            <div class="price-unit" id="priceUnitText">元/件</div>
-            <div class="btn-group">
-                <button class="cancel" id="priceCancelBtn">取消</button>
-                <button class="confirm" id="priceConfirmBtn">确定</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- 地址选择弹窗 -->
-    <div class="modal address-select-modal" id="addressSelectModal">
-        <div class="content">
-            <div class="title">选择您的地址</div>
-            <div class="location-btn" id="locationBtn">一键定位</div>
-            <input type="text" class="address-input" id="addressInput" placeholder="门牌号 例：6栋201室">
-            <div class="address-tips">试试粘贴寄件人寄件地址，可快速识别您的寄件信息</div>
-            <div class="btn-group">
-                <button class="cancel" id="addressCancelBtn">取消</button>
-                <button class="confirm" id="addressConfirmBtn">确定</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- 登录提示弹窗 -->
-    <div class="modal" id="loginTipModal">
-        <div class="content">
-            <div class="title">需要登录才能发布商品</div>
-            <div class="btn-group">
-                <button class="cancel" id="loginTipCancelBtn">取消</button>
-                <button class="confirm" id="loginTipConfirmBtn">去登录</button>
-            </div>
         </div>
     </div>
 
     <!-- 底部Tab栏 -->
     <div class="tab-bar">
         <div class="tab-item" data-page="goods">
-            <span class="icon">🥬</span>
-            <span class="text">农产品</span>
+            <span class="icon">📚</span>
+            <span class="text">图书</span>
         </div>
         <div class="tab-item active" data-page="publish">
             <span class="icon">📤</span>
@@ -549,12 +358,9 @@
 
     <script>
         // ========== 全局变量 ==========
-        let uploadedImage = null; // 上传的图片文件
-        let currentPriceType = '以件计价'; // 当前计价方式
-        let currentPrice = 0; // 当前价格
-        let currentAddress = '一键定位'; // 当前地址
-        let isLogin = false; // 登录状态标记
-        let userInfo = null; // 用户信息
+        let uploadedImage = null;
+        let isLogin = false;
+        let userInfo = null;
 
         // ========== DOM元素缓存 ==========
         const toast = document.getElementById('toast');
@@ -564,48 +370,20 @@
         const previewImgItem = document.getElementById('previewImgItem');
         const previewImg = document.getElementById('previewImg');
         const deleteImgBtn = document.getElementById('deleteImgBtn');
-        const priceRow = document.getElementById('priceRow');
-        const priceTypeRow = document.getElementById('priceTypeRow');
-        const addressRow = document.getElementById('addressRow');
-        const productNameInput = document.getElementById('productNameInput');
+        const bookNameInput = document.getElementById('bookNameInput');
         const nameCount = document.getElementById('nameCount');
-        const productDescInput = document.getElementById('productDescInput');
-        const descCount = document.getElementById('descCount');
-        const publishSubmitBtn = document.getElementById('publishSubmitBtn');
-        
-        // 计价方式弹窗元素
-        const priceTypeModal = document.getElementById('priceTypeModal');
-        const priceTypeItems = document.querySelectorAll('.price-type-item');
-        const priceTypeCancelBtn = document.getElementById('priceTypeCancelBtn');
-        const priceTypeConfirmBtn = document.getElementById('priceTypeConfirmBtn');
-        
-        // 价格选择弹窗元素
-        const priceSelectModal = document.getElementById('priceSelectModal');
+        const authorInput = document.getElementById('authorInput');
+        const categorySelect = document.getElementById('categorySelect');
         const priceInput = document.getElementById('priceInput');
-        const priceUnitText = document.getElementById('priceUnitText');
-        const priceCancelBtn = document.getElementById('priceCancelBtn');
-        const priceConfirmBtn = document.getElementById('priceConfirmBtn');
-        const showPrice = document.getElementById('showPrice');
-        const showPriceType = document.getElementById('showPriceType');
-        
-        // 地址弹窗元素
-        const addressSelectModal = document.getElementById('addressSelectModal');
-        const locationBtn = document.getElementById('locationBtn');
-        const addressInput = document.getElementById('addressInput');
-        const addressCancelBtn = document.getElementById('addressCancelBtn');
-        const addressConfirmBtn = document.getElementById('addressConfirmBtn');
-        const showAddress = document.getElementById('showAddress');
-
-        // 登录提示弹窗元素
-        const loginTipModal = document.getElementById('loginTipModal');
-        const loginTipCancelBtn = document.getElementById('loginTipCancelBtn');
-        const loginTipConfirmBtn = document.getElementById('loginTipConfirmBtn');
-
-        // Tab栏元素
+        const quantityInput = document.getElementById('quantityInput');
+        const conditionSelect = document.getElementById('conditionSelect');
+        const descriptionInput = document.getElementById('descriptionInput');
+        const descCount = document.getElementById('descCount');
+        const contactInput = document.getElementById('contactInput');
+        const publishSubmitBtn = document.getElementById('publishSubmitBtn');
         const tabItems = document.querySelectorAll('.tab-bar .tab-item');
 
         // ========== 工具函数 ==========
-        // Toast提示
         function showToast(message, duration = 2000) {
             toast.textContent = message;
             toast.style.display = 'block';
@@ -616,39 +394,34 @@
 
         // 检查登录状态
         function checkLoginStatus() {
-            // 从localStorage获取用户信息（登录页登录成功后会存储）
-            const userInfoStr = localStorage.getItem('userInfo');
-            const userType = localStorage.getItem('userType');
+            const currentUserId = localStorage.getItem('currentUserId');
+            if (!currentUserId) return false;
             
-            // 判断是否登录：有userInfo且不是游客模式
-            if (userInfoStr && userType !== 'guest') {
+            const users = JSON.parse(localStorage.getItem('users') || '{}');
+            if (users[currentUserId]) {
                 isLogin = true;
-                userInfo = JSON.parse(userInfoStr);
+                userInfo = { id: currentUserId, ...users[currentUserId] };
                 return true;
-            } else {
-                isLogin = false;
-                userInfo = null;
-                return false;
             }
+            return false;
         }
 
-        // 打开登录提示弹窗
-        function openLoginTipModal() {
-            loginTipModal.style.display = 'flex';
+        // 检查资料是否完善
+        function isProfileComplete() {
+            const user = checkLoginStatus() ? userInfo : null;
+            if (!user) return false;
+            return user.isProfileComplete === true;
         }
 
         // ========== 页面初始化 ==========
-        // 页面加载时检查登录状态（仅提示，不限制操作）
         window.addEventListener('DOMContentLoaded', () => {
             checkLoginStatus();
-            // 友好提示：发布需登录，但可先完善信息
             if (!isLogin) {
-                showToast('您可先完善商品信息，发布时需登录哦', 3000);
+                showToast('您可先完善图书信息，发布时需登录哦', 3000);
             }
         });
 
         // ========== 图片上传逻辑 ==========
-        // 移除登录校验，允许自由上传图片
         addImgBtn.addEventListener('click', () => {
             publishFileInput.click();
         });
@@ -661,7 +434,7 @@
             const reader = new FileReader();
             reader.onload = function(event) {
                 previewImg.src = event.target.result;
-                previewImgItem.style.display = 'block';
+                previewImgItem.style.display = 'flex';
                 addImgBtn.style.display = 'none';
             };
             reader.readAsDataURL(file);
@@ -676,169 +449,101 @@
         });
 
         // ========== 字数限制逻辑 ==========
-        productNameInput.addEventListener('input', () => {
-            const len = productNameInput.value.length;
-            nameCount.textContent = `${len}/25`;
+        bookNameInput.addEventListener('input', () => {
+            const len = bookNameInput.value.length;
+            nameCount.textContent = `${len}/50`;
         });
 
-        productDescInput.addEventListener('input', () => {
-            const len = productDescInput.value.length;
-            descCount.textContent = `${len}/100`;
+        descriptionInput.addEventListener('input', () => {
+            const len = descriptionInput.value.length;
+            descCount.textContent = `${len}/500`;
         });
 
-        // ========== 计价方式弹窗逻辑 ==========
-        // 移除登录校验，允许自由选择计价方式
-        priceTypeRow.addEventListener('click', () => {
-            priceTypeModal.style.display = 'flex';
-            priceTypeItems.forEach(item => {
-                item.className = item.dataset.type === currentPriceType 
-                    ? 'price-type-item active' 
-                    : 'price-type-item normal';
-            });
-        });
-
-        priceTypeItems.forEach(item => {
-            item.addEventListener('click', () => {
-                priceTypeItems.forEach(i => i.className = 'price-type-item normal');
-                item.className = 'price-type-item active';
-            });
-        });
-
-        priceTypeCancelBtn.addEventListener('click', () => {
-            priceTypeModal.style.display = 'none';
-        });
-
-        priceTypeConfirmBtn.addEventListener('click', () => {
-            const activeItem = document.querySelector('.price-type-item.active');
-            currentPriceType = activeItem.dataset.type;
-            showPriceType.textContent = currentPriceType;
-            priceUnitText.textContent = currentPriceType === '以件计价' ? '元/件' : '元/斤';
-            priceTypeModal.style.display = 'none';
-        });
-
-        // ========== 价格选择弹窗逻辑 ==========
-        // 移除登录校验，允许自由设置价格
-        priceRow.addEventListener('click', () => {
-            priceSelectModal.style.display = 'flex';
-            priceInput.value = currentPrice || '';
-            priceUnitText.textContent = currentPriceType === '以件计价' ? '元/件' : '元/斤';
-        });
-
-        priceCancelBtn.addEventListener('click', () => {
-            priceSelectModal.style.display = 'none';
-        });
-
-        priceConfirmBtn.addEventListener('click', () => {
-            const price = parseFloat(priceInput.value);
-            if (isNaN(price) || price < 0) {
-                showToast('请输入有效的价格');
-                return;
-            }
-            currentPrice = price;
-            showPrice.textContent = `¥${price.toFixed(2)}`;
-            priceSelectModal.style.display = 'none';
-        });
-
-        // ========== 地址选择弹窗逻辑 ==========
-        // 移除登录校验，允许自由填写地址
-        addressRow.addEventListener('click', () => {
-            addressSelectModal.style.display = 'flex';
-            addressInput.value = currentAddress === '一键定位' ? '' : currentAddress;
-        });
-
-        locationBtn.addEventListener('click', () => {
-            showToast('正在定位...');
-            setTimeout(() => {
-                currentAddress = '湖南省湘潭市岳塘区XX小区6栋201室';
-                addressInput.value = currentAddress;
-                showToast('定位成功');
-            }, 1500);
-        });
-
-        addressCancelBtn.addEventListener('click', () => {
-            addressSelectModal.style.display = 'none';
-        });
-
-        addressConfirmBtn.addEventListener('click', () => {
-            const address = addressInput.value.trim();
-            if (!address) {
-                showToast('请输入地址');
-                return;
-            }
-            currentAddress = address;
-            showAddress.textContent = address;
-            addressSelectModal.style.display = 'none';
-        });
-
-        // ========== 登录提示弹窗逻辑 ==========
-        loginTipCancelBtn.addEventListener('click', () => {
-            loginTipModal.style.display = 'none';
-        });
-
-        loginTipConfirmBtn.addEventListener('click', () => {
-            loginTipModal.style.display = 'none';
-            // 跳转到登录页
-            window.location.href = 'login.html';
-        });
-
-        // ========== 发布返回逻辑 ==========
+        // ========== 返回按钮 ==========
         publishBackBtn.addEventListener('click', () => {
             window.location.href = 'goods.html';
         });
 
         // ========== 提交发布逻辑 ==========
         publishSubmitBtn.addEventListener('click', () => {
-            // 仅在发布时校验登录状态（核心修改）
+            // 校验登录状态
             if (!checkLoginStatus()) {
-                openLoginTipModal();
+                showToast('请先登录后发布');
+                setTimeout(() => {
+                    window.location.href = 'login.html';
+                }, 1500);
                 return;
             }
 
-            // 表单基础验证（已登录状态下执行）
+            // 校验资料是否完善
+            if (!isProfileComplete()) {
+                showToast('请先完善个人资料');
+                setTimeout(() => {
+                    window.location.href = 'mydata.html';
+                }, 1500);
+                return;
+            }
+
+            // 表单验证
             if (!uploadedImage) {
-                showToast('请上传农产品主图');
+                showToast('请上传图书封面');
                 return;
             }
-            if (!productNameInput.value.trim()) {
-                showToast('请输入农产品名称');
+            if (!bookNameInput.value.trim()) {
+                showToast('请输入书名');
                 return;
             }
-            if (currentPrice <= 0) {
-                showToast('请设置有效价格');
+            if (!authorInput.value.trim()) {
+                showToast('请输入作者');
                 return;
             }
-            if (!currentAddress || currentAddress === '一键定位') {
-                showToast('请选择发货地址');
+            if (!categorySelect.value) {
+                showToast('请选择分类');
+                return;
+            }
+            if (!priceInput.value || parseFloat(priceInput.value) <= 0) {
+                showToast('请输入有效价格');
+                return;
+            }
+            if (!quantityInput.value || parseInt(quantityInput.value) <= 0) {
+                showToast('请输入有效数量');
+                return;
+            }
+            if (!conditionSelect.value) {
+                showToast('请选择折旧程度');
+                return;
+            }
+            if (!descriptionInput.value.trim()) {
+                showToast('请输入图书简介');
                 return;
             }
 
-            // 构造发布数据（包含用户信息）
+            // 构造发布数据
             const publishData = {
-                userId: userInfo.userId, // 登录用户ID
-                userName: userInfo.username, // 登录用户名
-                productType: document.getElementById('productTypeSelect').value,
-                productName: productNameInput.value.trim(),
-                productDesc: productDescInput.value.trim(),
-                price: currentPrice,
-                priceType: currentPriceType,
-                address: currentAddress,
-                contact: document.getElementById('contactInput').value.trim(),
-                category: document.getElementById('productCategoryInput').value.trim(),
-                spec: document.getElementById('productSpecInput').value.trim(),
-                shelfLife: document.getElementById('productShelfLifeInput').value.trim(),
-                package: document.getElementById('productPackageInput').value.trim(),
-                pesticide: document.getElementById('productPesticideInput').value.trim(),
-                storage: document.getElementById('productStorageInput').value.trim(),
-                pickup: document.getElementById('productPickupInput').value.trim(),
-                avatar: userInfo.avatar // 用户头像
+                userId: userInfo.id,
+                userName: userInfo.studentId,
+                name: bookNameInput.value.trim(),
+                author: authorInput.value.trim(),
+                category: categorySelect.value,
+                price: parseFloat(priceInput.value),
+                stock: parseInt(quantityInput.value),
+                condition: conditionSelect.value,
+                description: descriptionInput.value.trim(),
+                contact: contactInput.value.trim()
             };
 
-            // 模拟发布成功
-            console.log('发布商品数据：', publishData);
+            // 获取已发布的图书列表
+            let publishedBooks = JSON.parse(localStorage.getItem('published_books') || '[]');
+            publishData.id = Date.now(); // 使用时间戳作为ID
+            publishData.images = [previewImg.src];
+            publishedBooks.push(publishData);
+            localStorage.setItem('published_books', JSON.stringify(publishedBooks));
+
+            console.log('发布图书数据：', publishData);
             showToast('发布成功！');
             resetPublishForm();
             
-            // 返回商品列表页
+            // 返回图书列表页
             setTimeout(() => {
                 window.location.href = 'goods.html';
             }, 1500);
@@ -851,25 +556,16 @@
             addImgBtn.style.display = 'flex';
             publishFileInput.value = '';
             
-            productNameInput.value = '';
-            nameCount.textContent = '0/25';
-            productDescInput.value = '';
-            descCount.textContent = '0/100';
-            document.getElementById('contactInput').value = '';
-            document.getElementById('productSpecInput').value = '';
-            document.getElementById('productShelfLifeInput').value = '';
-            document.getElementById('productCategoryInput').value = '';
-            document.getElementById('productPackageInput').value = '';
-            document.getElementById('productPesticideInput').value = '';
-            document.getElementById('productStorageInput').value = '';
-            document.getElementById('productPickupInput').value = '';
-            
-            currentPrice = 0;
-            showPrice.textContent = '¥0.00';
-            currentPriceType = '以件计价';
-            showPriceType.textContent = '以件计价';
-            currentAddress = '一键定位';
-            showAddress.textContent = '一键定位';
+            bookNameInput.value = '';
+            nameCount.textContent = '0/50';
+            authorInput.value = '';
+            categorySelect.value = '';
+            priceInput.value = '';
+            quantityInput.value = '1';
+            conditionSelect.value = '';
+            descriptionInput.value = '';
+            descCount.textContent = '0/500';
+            contactInput.value = '';
         }
 
         // ========== Tab栏跳转逻辑 ==========
