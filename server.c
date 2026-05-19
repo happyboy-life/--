@@ -1,7 +1,9 @@
 /*
- * 二手图书平台 - HTTP服务器 (Windows Winsock2版本)
- * 作者: [你的名字]
- * 说明: 这是一个简单的HTTP服务器,用于处理前端请求
+ * 二手图书平台 - HTTP服务器 (精简重构版)
+ * 核心改进:
+ *   1. 路由分发表 + 函数指针 —— 替代长 if-else 链
+ *   2. 辅助函数抽取公共逻辑
+ *   3. 链表遍历统一生成 JSON
  */
 
 #include <stdio.h>
@@ -14,415 +16,391 @@
 
 #pragma comment(lib, "ws2_32.lib")
 
-#define PORT 8080          // 服务器端口
-#define BUFFER_SIZE 4096   // 缓冲区大小
+#define PORT         8080
+#define BUFFER_SIZE  8192
+#define MAX_URL      256
 
-// HTTP响应头(告诉浏览器返回的是JSON数据)
-const char* http_header = 
-    "HTTP/1.1 200 OK\r\n"
-    "Content-Type: application/json; charset=utf-8\r\n"
-    "Access-Control-Allow-Origin: *\r\n"
-    "Access-Control-Allow-Methods: GET, POST\r\n"
-    "Access-Control-Allow-Headers: Content-Type\r\n"
-    "\r\n";
+/*==========================================================================
+ * 辅助函数
+ *==========================================================================*/
 
-/*
- * 函数: 发送JSON响应给客户端
- * 参数: client_socket - 客户端socket
- *       json_data - 要发送的JSON字符串
- */
-void send_response(SOCKET client_socket, const char* json_data) {
-    char response[BUFFER_SIZE];
-    snprintf(response, sizeof(response), "%s%s", http_header, json_data);
-    send(client_socket, response, (int)strlen(response), 0);
+/* 发送 HTTP + JSON 响应 */
+static void send_json(SOCKET sock, const char *json) {
+    char buf[BUFFER_SIZE];
+    snprintf(buf, sizeof(buf),
+             "HTTP/1.1 200 OK\r\n"
+             "Content-Type: application/json; charset=utf-8\r\n"
+             "Access-Control-Allow-Origin: *\r\n"
+             "Access-Control-Allow-Methods: GET, POST\r\n"
+             "Access-Control-Allow-Headers: Content-Type\r\n"
+             "\r\n%s", json);
+    send(sock, buf, (int)strlen(buf), 0);
 }
 
-/*
- * 函数: 从HTTP请求中提取方法(GET/POST)和路径
- * 参数: request - 完整的HTTP请求字符串
- *       method - 存放提取出的方法
- *       path - 存放提取出的路径
- *       body - 存放请求体(POST数据)
- */
-void parse_request(const char* request, char* method, char* path, char* body) {
-    // 提取请求方法 (GET 或 POST)
-    int i = 0;
-    while (request[i] != ' ' && i < 10) {
-        method[i] = request[i];
-        i++;
-    }
-    method[i] = '\0';
+/* 将 Book 链表转为 JSON 数组字符串（调用者需 free 返回值） */
+static char* book_list_to_json(Book *head, int count) {
+    char *buf = (char*)malloc(BUFFER_SIZE);
+    if (!buf) return NULL;
+    buf[0] = '\0';
 
-    // 提取请求路径
-    i++; // 跳过空格
-    int j = 0;
-    while (request[i] != ' ' && request[i] != '?' && j < 256) {
-        path[j] = request[i];
-        i++;
-        j++;
+    strcat(buf, "{\"code\": 200, \"data\": [");
+    Book *p = head;
+    for (int i = 0; p; p = p->next, i++) {
+        if (i > 0) strcat(buf, ",");
+        char item[512];
+        snprintf(item, sizeof(item),
+                 "{\"id\": %d, \"name\": \"%s\", \"author\": \"%s\", "
+                 "\"category\": \"%s\", \"condition\": \"%s\", "
+                 "\"price\": %.2f, \"stock\": %d, \"images\": [\"%s\"]}",
+                 p->id, p->name, p->author,
+                 p->category, p->condition,
+                 p->price, p->stock, p->image_url);
+        strcat(buf, item);
     }
-    path[j] = '\0';
-
-    // 提取请求体(POST数据在\r\n\r\n之后)
-    const char* body_start = strstr(request, "\r\n\r\n");
-    if (body_start && body) {
-        strcpy(body, body_start + 4);
-    } else if (body) {
-        body[0] = '\0';
-    }
+    strcat(buf, "]}");
+    return buf;
 }
 
-/*
- * 函数: 从URL参数中提取userId的值
- * 例如: /api/books?userId=1 返回 1
- */
-int get_user_id_from_url(const char* request) {
-    const char* id_param = strstr(request, "userId=");
-    if (id_param) {
-        return atoi(id_param + 7);  // "userId=" 长度为7
-    }
-    return 0;
+/* 从 URL 中提取 userId 参数值 */
+static int url_get_userid(const char *request) {
+    const char *p = strstr(request, "userId=");
+    return p ? atoi(p + 7) : 0;
 }
 
-/*
- * 函数: 处理单个客户端请求
- * 这是服务器的核心逻辑,根据请求的路径调用不同的数据库函数
- */
-void handle_client(SOCKET client_socket, const char* request) {
-    char method[10], path[256], body[BUFFER_SIZE];
-    memset(method, 0, sizeof(method));
-    memset(path, 0, sizeof(path));
-    memset(body, 0, sizeof(body));
+/* 解析 HTTP 请求首行: "GET /path HTTP/1.1" */
+static void parse_first_line(const char *req, char *method, char *path) {
+    sscanf(req, "%7s %255s", method, path);
+    // 截断路径中的查询参数
+    char *q = strchr(path, '?');
+    if (q) *q = '\0';
+}
 
-    // 第一步: 解析请求
-    parse_request(request, method, path, body);
-    printf("收到请求: %s %s\n", method, path);
+/* 从 HTTP 请求中提取 body（\r\n\r\n 之后的部分） */
+static const char* get_body(const char *req) {
+    const char *p = strstr(req, "\r\n\r\n");
+    return p ? p + 4 : "";
+}
 
-    char response[4096];
+/*==========================================================================
+ * 路由处理函数（函数指针类型: RouteHandler）
+ * 统一签名: char* handler(const char *body)
+ * 返回: JSON 字符串（调用者需 free）
+ *==========================================================================*/
 
-    // 第二步: 根据路径和方法路由到不同的处理函数
+static char* handle_register(const char *body) {
+    char *res = (char*)malloc(256);
+    int rc = register_user(body);
+    snprintf(res, 256, "{\"code\": %d, \"message\": \"%s\"}",
+             rc == STATUS_OK ? 200 : (rc == STATUS_EXISTS ? 400 : 500),
+             rc == STATUS_OK ? "注册成功" :
+             rc == STATUS_EXISTS ? "用户名已存在" : "注册失败");
+    return res;
+}
 
-    // 1. 用户注册: POST /api/users/register
-    if (strcmp(path, "/api/users/register") == 0 && strcmp(method, "POST") == 0) {
-        int result = register_user(body);
-        if (result == 0) {
-            sprintf(response, "{\"code\": 200, \"message\": \"注册成功\"}");
-        } else if (result == 1) {
-            sprintf(response, "{\"code\": 400, \"message\": \"用户名已存在\"}");
-        } else {
-            sprintf(response, "{\"code\": 500, \"message\": \"注册失败\"}");
-        }
+static char* handle_login(const char *body) {
+    char *res = (char*)malloc(512);
+    User *user = NULL;
+    int rc = login_user(body, &user);
+    if (rc == STATUS_OK) {
+        snprintf(res, 512,
+                 "{\"code\": 200, \"message\": \"登录成功\", "
+                 "\"data\": {\"id\": %d, \"username\": \"%s\", \"isProfileComplete\": %d}}",
+                 user->id, user->username, user->is_profile_complete);
+        free(user);
+    } else {
+        snprintf(res, 256, "{\"code\": 401, \"message\": \"用户名或密码错误\"}");
     }
-    // 2. 用户登录: POST /api/users/login
-    else if (strcmp(path, "/api/users/login") == 0 && strcmp(method, "POST") == 0) {
-        User user;
-        int result = login_user(body, &user);
-        if (result == 0) {
-            sprintf(response, 
-                "{\"code\": 200, \"message\": \"登录成功\", "
-                "\"data\": {\"id\": %d, \"username\": \"%s\", \"isProfileComplete\": %d}}",
-                user.id, user.username, user.is_profile_complete);
-        } else {
-            sprintf(response, "{\"code\": 401, \"message\": \"用户名或密码错误\"}");
-        }
-    }
-    // 3. 获取用户资料: GET /api/users/profile?userId=X
-    else if (strcmp(path, "/api/users/profile") == 0 && strcmp(method, "GET") == 0) {
-        int user_id = get_user_id_from_url(request);
-        UserProfile profile;
-        if (user_id > 0 && get_user_profile(user_id, &profile) == 0) {
-            sprintf(response,
-                "{\"code\": 200, \"data\": {"
-                "\"name\": \"%s\", \"class\": \"%s\", "
-                "\"studentId\": \"%s\", \"avatar\": \"%s\"}}",
-                profile.name, profile.class_name, profile.student_id,
-                profile.avatar);
-        } else {
-            sprintf(response, "{\"code\": 404, \"message\": \"未找到用户资料\"}");
-        }
-    }
-    // 4. 更新用户资料: POST /api/users/profile
-    else if (strcmp(path, "/api/users/profile") == 0 && strcmp(method, "POST") == 0) {
-        if (update_user_profile(body) == 0) {
-            sprintf(response, "{\"code\": 200, \"message\": \"更新成功\"}");
-        } else {
-            sprintf(response, "{\"code\": 500, \"message\": \"更新失败\"}");
-        }
-    }
-    // 5. 获取所有图书: GET /api/books
-    else if (strcmp(path, "/api/books") == 0 && strcmp(method, "GET") == 0) {
-        Book books[100];
-        int count = get_all_books(books, 100);
+    return res;
+}
 
-        strcpy(response, "{\"code\": 200, \"data\": [");
-        for (int i = 0; i < count; i++) {
-            if (i > 0) strcat(response, ",");
-            char book_json[512];
-            sprintf(book_json,
-                "{\"id\": %d, \"name\": \"%s\", \"author\": \"%s\", "
-                "\"category\": \"%s\", \"condition\": \"%s\", "
-                "\"price\": %.2f, \"stock\": %d, \"images\": [\"%s\"]}",
-                books[i].id, books[i].name, books[i].author,
-                books[i].category, books[i].condition,
-                books[i].price, books[i].stock, books[i].image_url);
-            strcat(response, book_json);
-        }
-        strcat(response, "]}");
-    }
-    // 6. 发布图书: POST /api/books
-    else if (strcmp(path, "/api/books") == 0 && strcmp(method, "POST") == 0) {
-        int book_id = add_book(body);
-        if (book_id > 0) {
-            sprintf(response, 
-                "{\"code\": 200, \"message\": \"发布成功\", \"data\": {\"id\": %d}}", 
-                book_id);
-        } else {
-            sprintf(response, "{\"code\": 500, \"message\": \"发布失败\"}");
-        }
-    }
-    // 7. 获取单个图书详情: GET /api/books/1
-    else if (strncmp(path, "/api/books/", 11) == 0 && strcmp(method, "GET") == 0) {
-        int book_id = atoi(path + 11);  // 从路径中提取图书ID
-        Book book;
-        if (get_book_by_id(book_id, &book) == 0) {
-            sprintf(response,
-                "{\"code\": 200, \"data\": {"
-                "\"id\": %d, \"name\": \"%s\", \"author\": \"%s\", "
-                "\"category\": \"%s\", \"condition\": \"%s\", "
-                "\"price\": %.2f, \"stock\": %d, \"images\": [\"%s\"]}}",
-                book.id, book.name, book.author, book.category,
-                book.condition, book.price, book.stock, book.image_url);
-        } else {
-            sprintf(response, "{\"code\": 404, \"message\": \"图书不存在\"}");
-        }
-    }
-    // 8. 添加收藏: POST /api/collect
-    else if (strcmp(path, "/api/collect") == 0 && strcmp(method, "POST") == 0) {
-        if (add_collect(body) == 0) {
-            sprintf(response, "{\"code\": 200, \"message\": \"收藏成功\"}");
-        } else {
-            sprintf(response, "{\"code\": 500, \"message\": \"收藏失败\"}");
-        }
-    }
-    // 9. 获取收藏列表: GET /api/collect?userId=X
-    else if (strcmp(path, "/api/collect") == 0 && strcmp(method, "GET") == 0) {
-        int user_id = get_user_id_from_url(request);
-        Book books[100];
-        int count = get_collect_books(user_id, books, 100);
+static char* handle_profile_get(const char *body) {
+    // GET 请求无 body，需要特殊处理 —— 此函数不直接使用
+    (void)body;
+    char *res = (char*)malloc(128);
+    snprintf(res, 128, "{\"code\": 404, \"message\": \"请使用 GET 方法\"}");
+    return res;
+}
 
-        strcpy(response, "{\"code\": 200, \"data\": [");
-        for (int i = 0; i < count; i++) {
-            if (i > 0) strcat(response, ",");
-            char book_json[512];
-            sprintf(book_json,
-                "{\"id\": %d, \"name\": \"%s\", \"author\": \"%s\", "
-                "\"category\": \"%s\", \"condition\": \"%s\", "
-                "\"price\": %.2f, \"stock\": %d, \"images\": [\"%s\"]}",
-                books[i].id, books[i].name, books[i].author,
-                books[i].category, books[i].condition,
-                books[i].price, books[i].stock, books[i].image_url);
-            strcat(response, book_json);
-        }
-        strcat(response, "]}");
-    }
-    // 10. 获取我发布的图书: GET /api/published?userId=X
-    else if (strcmp(path, "/api/published") == 0 && strcmp(method, "GET") == 0) {
-        int user_id = get_user_id_from_url(request);
-        Book books[100];
-        int count = get_published_books(user_id, books, 100);
+static char* handle_profile_update(const char *body) {
+    char *res = (char*)malloc(128);
+    int rc = update_user_profile(body);
+    snprintf(res, 128, "{\"code\": %d, \"message\": \"%s\"}",
+             rc == STATUS_OK ? 200 : 500,
+             rc == STATUS_OK ? "更新成功" : "更新失败");
+    return res;
+}
 
-        strcpy(response, "{\"code\": 200, \"data\": [");
-        for (int i = 0; i < count; i++) {
-            if (i > 0) strcat(response, ",");
-            char book_json[512];
-            sprintf(book_json,
-                "{\"id\": %d, \"name\": \"%s\", \"author\": \"%s\", "
-                "\"category\": \"%s\", \"condition\": \"%s\", "
-                "\"price\": %.2f, \"stock\": %d, \"images\": [\"%s\"]}",
-                books[i].id, books[i].name, books[i].author,
-                books[i].category, books[i].condition,
-                books[i].price, books[i].stock, books[i].image_url);
-            strcat(response, book_json);
-        }
-        strcat(response, "]}");
-    }
-    // 11.5. 购买图书: POST /api/purchase
-    else if (strcmp(path, "/api/purchase") == 0 && strcmp(method, "POST") == 0) {
-        int result = purchase_book(body);
-        if (result == 0) {
-            sprintf(response, "{\"code\": 200, \"message\": \"购买成功\"}");
-        } else if (result == 2) {
-            sprintf(response, "{\"code\": 400, \"message\": \"库存不足\"}");
+static char* handle_books_get(const char *body) {
+    (void)body;
+    Book *head = NULL;
+    int count = 0;
+    get_all_books(&head, &count);
+    char *res = book_list_to_json(head, count);
+    FREE_LIST(head, Book);
+    return res;
+}
+
+static char* handle_books_post(const char *body) {
+    char *res = (char*)malloc(256);
+    int book_id = add_book(body);
+    snprintf(res, 256,
+             "{\"code\": %d, \"message\": \"%s\", \"data\": {\"id\": %d}}",
+             book_id > 0 ? 200 : 500,
+             book_id > 0 ? "发布成功" : "发布失败",
+             book_id);
+    return res;
+}
+
+static char* handle_collect_post(const char *body) {
+    char *res = (char*)malloc(128);
+    int rc = add_collect(body);
+    snprintf(res, 128, "{\"code\": %d, \"message\": \"%s\"}",
+             rc == STATUS_OK ? 200 : 500,
+             rc == STATUS_OK ? "收藏成功" : "收藏失败");
+    return res;
+}
+
+static char* handle_purchase(const char *body) {
+    char *res = (char*)malloc(128);
+    int rc = purchase_book(body);
+    snprintf(res, 128, "{\"code\": %d, \"message\": \"%s\"}",
+             rc == STATUS_OK ? 200 : (rc == STATUS_OUT_OF_STOCK ? 400 : 500),
+             rc == STATUS_OK ? "购买成功" :
+             rc == STATUS_OUT_OF_STOCK ? "库存不足" : "购买失败");
+    return res;
+}
+
+/*==========================================================================
+ * 特殊路由处理（GET 带 userId 参数 + 动态路径）
+ *==========================================================================*/
+
+/* 获取个人资料 */
+static void do_profile_get(SOCKET sock, const char *request) {
+    char *res = (char*)malloc(512);
+    int uid = url_get_userid(request);
+    if (uid <= 0) {
+        snprintf(res, 512, "{\"code\": 400, \"message\": \"缺少 userId 参数\"}");
+    } else {
+        UserProfile *profile = NULL;
+        if (get_user_profile(uid, &profile) == STATUS_OK) {
+            snprintf(res, 512,
+                     "{\"code\": 200, \"data\": {"
+                     "\"name\": \"%s\", \"class\": \"%s\", "
+                     "\"studentId\": \"%s\", \"avatar\": \"%s\"}}",
+                     profile->name, profile->class_name,
+                     profile->student_id, profile->avatar);
+            free(profile);
         } else {
-            sprintf(response, "{\"code\": 500, \"message\": \"购买失败\"}");
+            snprintf(res, 512, "{\"code\": 404, \"message\": \"未找到用户资料\"}");
         }
     }
-    // 11. 获取我购买的图书: GET /api/purchased?userId=X
-    else if (strcmp(path, "/api/purchased") == 0 && strcmp(method, "GET") == 0) {
-        int user_id = get_user_id_from_url(request);
-        Book books[100];
-        int count = get_purchased_books(user_id, books, 100);
+    send_json(sock, res);
+    free(res);
+}
 
-        strcpy(response, "{\"code\": 200, \"data\": [");
-        for (int i = 0; i < count; i++) {
-            if (i > 0) strcat(response, ",");
-            char book_json[512];
-            sprintf(book_json,
-                "{\"id\": %d, \"name\": \"%s\", \"author\": \"%s\", "
-                "\"category\": \"%s\", \"condition\": \"%s\", "
-                "\"price\": %.2f, \"stock\": %d, \"images\": [\"%s\"]}",
-                books[i].id, books[i].name, books[i].author,
-                books[i].category, books[i].condition,
-                books[i].price, books[i].stock, books[i].image_url);
-            strcat(response, book_json);
-        }
-        strcat(response, "]}");
+/* 获取收藏/已发布/已购买 列表 */
+static void do_book_list_for_user(SOCKET sock, const char *request,
+                                  const char *path,
+                                  int (*getter)(int, Book**, int*)) {
+    int uid = url_get_userid(request);
+    if (uid <= 0) {
+        send_json(sock, "{\"code\": 400, \"message\": \"缺少 userId 参数\"}");
+        return;
     }
-    // 处理CORS预检请求
-    else if (strcmp(method, "OPTIONS") == 0) {
-        const char* options_response = 
+    Book *head = NULL;
+    int count = 0;
+    getter(uid, &head, &count);
+    char *json = book_list_to_json(head, count);
+    send_json(sock, json ? json : "{\"code\": 500, \"message\": \"内存不足\"}");
+    free(json);
+    FREE_LIST(head, Book);
+}
+
+/* 获取单个图书详情 */
+static void do_book_detail(SOCKET sock, const char *path) {
+    char *res = (char*)malloc(512);
+    int book_id = atoi(path + 11);  // 跳过 "/api/books/"
+    Book *book = NULL;
+    if (get_book_by_id(book_id, &book) == STATUS_OK) {
+        snprintf(res, 512,
+                 "{\"code\": 200, \"data\": {"
+                 "\"id\": %d, \"name\": \"%s\", \"author\": \"%s\", "
+                 "\"category\": \"%s\", \"condition\": \"%s\", "
+                 "\"price\": %.2f, \"stock\": %d, \"images\": [\"%s\"]}}",
+                 book->id, book->name, book->author,
+                 book->category, book->condition,
+                 book->price, book->stock, book->image_url);
+        free(book);
+    } else {
+        snprintf(res, 512, "{\"code\": 404, \"message\": \"图书不存在\"}");
+    }
+    send_json(sock, res);
+    free(res);
+}
+
+/*==========================================================================
+ * 路由分发表
+ *==========================================================================*/
+
+static const Route g_routes[] = {
+    { "/api/users/register", "POST", handle_register },
+    { "/api/users/login",    "POST", handle_login    },
+    { "/api/users/profile",  "POST", handle_profile_update },
+    { "/api/books",          "GET",  handle_books_get  },
+    { "/api/books",          "POST", handle_books_post },
+    { "/api/collect",        "POST", handle_collect_post },
+    { "/api/purchase",       "POST", handle_purchase },
+};
+
+static const size_t g_route_count = sizeof(g_routes) / sizeof(g_routes[0]);
+
+/*==========================================================================
+ * 请求分发器
+ *==========================================================================*/
+
+static void handle_client(SOCKET sock, const char *request) {
+    char method[8] = {0}, path[MAX_URL] = {0};
+    parse_first_line(request, method, path);
+
+    printf(">>> %s %s\n", method, path);
+
+    // 1. OPTIONS 预检
+    if (strcmp(method, "OPTIONS") == 0) {
+        const char *resp =
             "HTTP/1.1 200 OK\r\n"
             "Access-Control-Allow-Origin: *\r\n"
             "Access-Control-Allow-Methods: GET, POST\r\n"
             "Access-Control-Allow-Headers: Content-Type\r\n"
-            "Content-Length: 0\r\n"
-            "\r\n";
-        send(client_socket, options_response, (int)strlen(options_response), 0);
-        return;  // 直接返回,不调用send_response
-    }
-    // 其他未知路径返回404
-    else {
-        sprintf(response, "{\"code\": 404, \"message\": \"接口不存在\"}");
+            "Content-Length: 0\r\n\r\n";
+        send(sock, resp, (int)strlen(resp), 0);
+        return;
     }
 
-    // 第三步: 发送响应
-    send_response(client_socket, response);
+    // 2. 特殊 GET 路由（带 userId 参数）
+    if (strcmp(method, "GET") == 0) {
+        if (strcmp(path, "/api/users/profile") == 0) {
+            do_profile_get(sock, request);
+            return;
+        }
+        if (strcmp(path, "/api/collect") == 0) {
+            do_book_list_for_user(sock, request, path, get_collect_books);
+            return;
+        }
+        if (strcmp(path, "/api/published") == 0) {
+            do_book_list_for_user(sock, request, path, get_published_books);
+            return;
+        }
+        if (strcmp(path, "/api/purchased") == 0) {
+            do_book_list_for_user(sock, request, path, get_purchased_books);
+            return;
+        }
+        if (strncmp(path, "/api/books/", 11) == 0 && strlen(path) > 11) {
+            do_book_detail(sock, path);
+            return;
+        }
+    }
+
+    // 3. 路由表匹配
+    for (size_t i = 0; i < g_route_count; i++) {
+        if (strcmp(path, g_routes[i].path) == 0 &&
+            strcmp(method, g_routes[i].method) == 0) {
+            const char *body = strcmp(method, "POST") == 0
+                               ? get_body(request) : "";
+            char *json = g_routes[i].handler(body);
+            send_json(sock, json);
+            free(json);
+            return;
+        }
+    }
+
+    // 4. 未匹配
+    send_json(sock, "{\"code\": 404, \"message\": \"接口不存在\"}");
 }
 
-/*
- * 主函数: 程序的入口
- * 流程: 初始化Winsock -> 创建socket -> 绑定端口 -> 监听 -> 接受连接 -> 处理请求
- */
-int main() {
-    SetConsoleOutputCP(CP_UTF8);  // 设置控制台输出为UTF-8，解决中文乱码
+/*==========================================================================
+ * 主函数
+ *==========================================================================*/
 
-    WSADATA wsa_data;
-    SOCKET server_socket, client_socket;
-    struct sockaddr_in server_addr, client_addr;
-    int client_len = sizeof(client_addr);
-    char buffer[BUFFER_SIZE];
+int main(void) {
+    SetConsoleOutputCP(CP_UTF8);
 
-    printf("========================================\n");
-    printf("  二手图书平台后端服务器\n");
-    printf("========================================\n");
-    printf("\n");
-    printf("  请选择操作：\n");
-    printf("    [1] 一键编译并启动服务器（推荐）\n");
-    printf("    [2] 仅编译（生成 server.exe）\n");
-    printf("    [3] 测试数据库功能\n");
-    printf("    [4] 启动服务器\n");
-    printf("    [5] 打开前端页面（login.html）\n");
-    printf("    [6] 查看使用说明\n");
-    printf("    [0] 退出\n");
-    printf("\n");
-    printf("  提示：请通过 start.bat 选择功能，或直接运行 server.exe 启动服务器\n");
-    printf("========================================\n\n");
+    WSADATA wsa;
+    SOCKET server_sock, client_sock;
+    struct sockaddr_in srv_addr, cli_addr;
+    int cli_len = sizeof(cli_addr);
+    char buf[BUFFER_SIZE];
 
-    // 第零步: 初始化Winsock
-    printf("[0] 正在初始化Winsock...\n");
-    if (WSAStartup(MAKEWORD(2, 2), &wsa_data) != 0) {
-        printf("Winsock初始化失败!\n");
+    puts("========================================");
+    puts("  二手图书平台后端服务器 (v2.0 重构版)");
+    puts("========================================\n");
+
+    // 初始化 Winsock
+    if (WSAStartup(MAKEWORD(2, 2), &wsa)) {
+        fputs("Winsock 初始化失败!\n", stderr);
         return 1;
     }
-    printf("    Winsock初始化成功!\n\n");
 
-    // 第一步: 初始化数据库
-    printf("[1] 正在初始化数据库...\n");
-    if (init_database() != 0) {
-        printf("数据库初始化失败!\n");
-        WSACleanup();
-        return 1;
-    }
-    printf("    数据库初始化成功!\n\n");
-
-    // 第二步: 创建socket(相当于创建一个电话)
-    printf("[2] 正在创建服务器...\n");
-    server_socket = socket(AF_INET, SOCK_STREAM, 0);
-    if (server_socket == INVALID_SOCKET) {
-        printf("Socket创建失败! 错误码: %d\n", WSAGetLastError());
+    // 初始化数据库
+    if (init_database() != STATUS_OK) {
+        fputs("数据库初始化失败!\n", stderr);
         WSACleanup();
         return 1;
     }
 
-    // 设置地址重用(允许重启时立即使用相同端口)
+    // 创建 socket
+    server_sock = socket(AF_INET, SOCK_STREAM, 0);
+    if (server_sock == INVALID_SOCKET) {
+        fputs("Socket 创建失败!\n", stderr);
+        WSACleanup();
+        return 1;
+    }
+
     int opt = 1;
-    setsockopt(server_socket, SOL_SOCKET, SO_REUSEADDR, (const char*)&opt, sizeof(opt));
+    setsockopt(server_sock, SOL_SOCKET, SO_REUSEADDR,
+               (const char*)&opt, sizeof(opt));
 
-    // 第三步: 配置服务器地址
-    printf("[3] 正在配置服务器地址...\n");
-    memset(&server_addr, 0, sizeof(server_addr));
-    server_addr.sin_family = AF_INET;           // IPv4
-    server_addr.sin_addr.s_addr = INADDR_ANY;   // 监听所有网卡
-    server_addr.sin_port = htons(PORT);         // 设置端口
+    // 绑定
+    memset(&srv_addr, 0, sizeof(srv_addr));
+    srv_addr.sin_family      = AF_INET;
+    srv_addr.sin_addr.s_addr = INADDR_ANY;
+    srv_addr.sin_port        = htons(PORT);
 
-    // 第四步: 绑定(把socket和端口关联起来)
-    printf("[4] 正在绑定端口 %d...\n", PORT);
-    if (bind(server_socket, (struct sockaddr*)&server_addr, sizeof(server_addr)) == SOCKET_ERROR) {
-        printf("端口绑定失败!可能端口已被占用。错误码: %d\n", WSAGetLastError());
-        closesocket(server_socket);
+    if (bind(server_sock, (struct sockaddr*)&srv_addr,
+             sizeof(srv_addr)) == SOCKET_ERROR) {
+        fprintf(stderr, "端口 %d 绑定失败!\n", PORT);
+        closesocket(server_sock);
         WSACleanup();
         return 1;
     }
 
-    // 第五步: 监听(开始等待客户端连接)
-    printf("[5] 正在监听连接...\n");
-    if (listen(server_socket, 10) == SOCKET_ERROR) {
-        printf("监听失败! 错误码: %d\n", WSAGetLastError());
-        closesocket(server_socket);
+    // 监听
+    if (listen(server_sock, 10) == SOCKET_ERROR) {
+        fputs("监听失败!\n", stderr);
+        closesocket(server_sock);
         WSACleanup();
         return 1;
     }
 
-    printf("    监听启动成功!\n\n");
-    printf("[6] 服务器就绪，等待客户端连接...\n");
-    printf("========================================\n");
-    printf("  服务器运行中...\n");
-    printf("  端口: %d\n", PORT);
-    printf("  访问: http://localhost:%d\n", PORT);
-    printf("  按 Ctrl+C 停止服务器\n");
-    printf("========================================\n\n");
+    printf("服务器就绪 —— http://localhost:%d\n", PORT);
+    puts("按 Ctrl+C 停止\n");
 
-    // 第六步: 循环接受客户端连接
-    int connection_count = 0;
-    while (1) {
-        // 接受新连接(阻塞等待,直到有客户端连接)
-        client_socket = accept(server_socket, (struct sockaddr*)&client_addr, &client_len);
+    // 主循环
+    for (int n = 1; ; n++) {
+        client_sock = accept(server_sock,
+                             (struct sockaddr*)&cli_addr, &cli_len);
+        if (client_sock == INVALID_SOCKET) continue;
 
-        if (client_socket == INVALID_SOCKET) {
-            printf("接受连接失败, 错误码: %d\n", WSAGetLastError());
-            continue;
-        }
+        printf("[#%d] 来自 %s\n", n, inet_ntoa(cli_addr.sin_addr));
 
-        connection_count++;
-        printf("[请求 %d] 来自 %s\n", 
-               connection_count, 
-               inet_ntoa(client_addr.sin_addr));
+        memset(buf, 0, sizeof(buf));
+        int bytes = recv(client_sock, buf, sizeof(buf) - 1, 0);
+        if (bytes > 0) handle_client(client_sock, buf);
 
-        // 接收客户端发送的数据
-        memset(buffer, 0, sizeof(buffer));
-        int bytes_read = recv(client_socket, buffer, sizeof(buffer) - 1, 0);
-
-        if (bytes_read > 0) {
-            // 处理请求
-            handle_client(client_socket, buffer);
-        }
-
-        // 关闭连接
-        closesocket(client_socket);
+        closesocket(client_sock);
     }
 
-    // 关闭服务器socket(实际上不会执行到这里,因为是无限循环)
-    closesocket(server_socket);
+    closesocket(server_sock);
+    close_database();
     WSACleanup();
     return 0;
 }

@@ -14,13 +14,6 @@ if %errorlevel% neq 0 (
     exit /b 1
 )
 
-REM 检查sqlite3库是否可用
-echo [步骤0] 检查SQLite3库...
-gcc --verbose -lsqlite3 2>&1 | findstr /C:"sqlite3" >nul
-if %errorlevel% neq 0 (
-    echo [警告] 未检测到sqlite3库，尝试编译中...
-)
-
 echo [步骤1] 编译服务器程序...
 gcc server.c simple_database.c -o server.exe -lsqlite3 -lws2_32 -O2 2>&1
 
@@ -34,7 +27,7 @@ if %errorlevel% neq 0 (
     pause
     exit /b 1
 )
-echo ✓ 服务器编译成功 (server.exe)
+echo [成功] 服务器编译完成 (server.exe)
 echo.
 
 echo [步骤2] 编译测试程序...
@@ -43,7 +36,7 @@ gcc test.c simple_database.c -o test.exe -lsqlite3 -O2 2>&1
 if %errorlevel% neq 0 (
     echo [警告] 测试程序编译失败
 ) else (
-    echo ✓ 测试程序编译成功 (test.exe)
+    echo [成功] 测试程序编译完成 (test.exe)
 )
 echo.
 
@@ -51,14 +44,16 @@ echo ========================================
 echo   编译完成!
 echo ========================================
 echo.
-echo 文件说明:
-echo   server.exe  - HTTP服务器(主程序)
-echo   test.exe    - 数据库功能测试
-echo   bookstore.db - SQLite数据库(运行后生成)
+echo 生成文件:
+echo   server.exe    - HTTP服务器(主程序, 端口8080)
+echo   test.exe      - 数据库功能测试(13项自动化测试)
+echo   bookstore.db  - SQLite数据库(首次运行自动创建)
 echo.
 echo 使用方法:
-echo   1. 先运行 test.exe 测试数据库功能
-echo   2. 再运行 server.exe 启动服务器
-echo   3. 前端页面可直接通过浏览器打开HTML文件
+echo   1. 运行 test.exe 测试数据库功能
+echo   2. 运行 run.bat 启动服务器
+echo   3. 用浏览器打开 login.html 访问前端页面
+echo.
+echo 详细说明请参阅 docs\ 目录下的文档
 echo.
 pause
